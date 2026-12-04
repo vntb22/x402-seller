@@ -91,7 +91,7 @@ app.get('/.well-known/agent.json', (req, res) => {
         capabilities: {
             payment: {
                 protocol: 'x402',
-                chain: 'base',
+                chains: ['base', 'arbitrum'],
                 currency: 'USDC',
                 address: BASE_ADDRESS,
             },
@@ -141,11 +141,11 @@ function requirePayment(endpointKey) {
             challenge: {
                 endpoint: endpointKey,
                 price_usdc: cfg.price_usdc,
-                chain: 'base',
+                chains: ['base', 'arbitrum'],
                 currency: 'USDC',
                 address: BASE_ADDRESS,
                 description: cfg.description,
-                instructions: `Send ${cfg.price_usdc} USDC to ${BASE_ADDRESS} on Base chain, then retry with Authorization: X402-Signature <signed_message>`,
+                instructions: `Send ${cfg.price_usdc} USDC to ${BASE_ADDRESS} on Base OR Arbitrum chain, then retry with Authorization: X402-Signature <signed_message>`,
             },
         });
     };
