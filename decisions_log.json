@@ -1,0 +1,24 @@
+[
+  {
+    "status": "no_data_yet",
+    "action": "wait 24h for traffic",
+    "confidence": 0
+  },
+  {
+    "ts": "2026-12-03T18:03:27.552830",
+    "summary": {
+      "total_requests": 0,
+      "real_agent_requests": 0,
+      "crawler_requests": 0,
+      "total_paid": 0,
+      "conversion_rate": 0
+    },
+    "endpoint_stats": {},
+    "actions": [
+      {
+        "type": "deploy_and_seed",
+        "reason": "no data yet - need to deploy and self-seed first"
+      }
+    ]
+  }
+]

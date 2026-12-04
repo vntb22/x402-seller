@@ -1,0 +1,16 @@
+{
+  "name": "x402-seller",
+  "version": "1.0.0",
+  "description": "AI Agent 付费数据 API - x402 protocol",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "@x402/express": "^0.0.1-alpha.1",
+    "axios": "^1.7.2",
+    "cors": "^2.8.5"
+  }
+}

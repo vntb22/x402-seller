@@ -1,0 +1,11 @@
+# Railway 部署配置
+[web]
+name = "x402-seller"
+command = "node index.js"
+port = 3000
+
+# 环境变量
+[env]
+PORT = "3000"
+BASE_ADDRESS = "0x1687c415EA3188959ccc80707617855bF58aDE14"
+ENDPOINT_SECRET = "auto-generated-change-later"
