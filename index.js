@@ -21,6 +21,35 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
+const opt = require('./option_api');
+
+// ===== 期权数据 endpoints 配置 =====
+const OPTION_ENDPOINTS = {
+    '/api/option/chain': {
+        name: 'SSE 510050 Option Chain',
+        price_usdc: 0.01,
+        description: '上证50ETF期权某日全链：全部行权价认购/认沽 OHLC、持仓、隐含波动率、希腊字母(delta/gamma/theta/vega/rho)。参数: date=YYYYMMDD',
+        handler: (body) => opt.chain((body && body.date) || ''),
+    },
+    '/api/option/contracts': {
+        name: 'SSE 510050 Option Contracts',
+        price_usdc: 0.005,
+        description: '上证50ETF期权合约清单（可按到期月 month=YYYYMM、类型 cp=C|P 过滤），含行权价与到期日',
+        handler: (body) => opt.contracts(body && body.month, body && body.cp),
+    },
+    '/api/option/kline': {
+        name: 'Option Contract Daily Kline',
+        price_usdc: 0.005,
+        description: '单个期权合约全历史日K（OHLC、成交量、持仓、仓差、结算价）。参数: code=合约代码',
+        handler: (body) => opt.kline((body && body.code) || ''),
+    },
+    '/api/option/underlying': {
+        name: '510050 ETF Daily Kline',
+        price_usdc: 0.005,
+        description: '标的 510050 ETF 全历史日K（2015 至今）。参数: beg/end=YYYYMMDD 可选',
+        handler: (body) => opt.underlying(body && body.beg, body && body.end),
+    },
+};
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -76,9 +105,15 @@ app.get('/health', (req, res) => {
         status: 'ok',
         version: '1.0.0',
         wallet: BASE_ADDRESS,
-        endpoints: Object.keys(ENDPOINTS).length,
+        endpoints: Object.keys(ENDPOINTS).length + Object.keys(OPTION_ENDPOINTS).length,
+        option_db: opt.db ? 'loaded' : 'missing',
         uptime: process.uptime(),
     });
+});
+
+// ===== 免费: 期权数据元信息（引流） =====
+app.get('/api/option/meta', (req, res) => {
+    res.json({ endpoint: '/api/option/meta', ...opt.meta(), timestamp: Date.now() });
 });
 
 // ===== 免费 Agent Card =====
@@ -95,10 +130,10 @@ app.get('/.well-known/agent.json', (req, res) => {
                 currency: 'USDC',
                 address: BASE_ADDRESS,
             },
-            endpoints: Object.entries(ENDPOINTS).map(([path, cfg]) => ({
-                path,
-                ...cfg,
-            })),
+            endpoints: [
+                ...Object.entries(ENDPOINTS).map(([path, cfg]) => ({ path, ...cfg })),
+                ...Object.entries(OPTION_ENDPOINTS).map(([path, cfg]) => ({ path, ...cfg })),
+            ],
         },
     });
 });
@@ -117,6 +152,11 @@ app.get('/llms.txt', (req, res) => {
     for (const [path, cfg] of Object.entries(ENDPOINTS)) {
         lines.push(`- POST ${path} — $${cfg.price_usdc} — ${cfg.description}`);
     }
+    lines.push('', '## China SSE Option Data (510050) — exclusive data, updated daily');
+    for (const [path, cfg] of Object.entries(OPTION_ENDPOINTS)) {
+        lines.push(`- POST ${path} — $${cfg.price_usdc} — ${cfg.description}`);
+    }
+    lines.push('- GET  /api/option/meta — free — data coverage & latest date');
     res.type('text/plain').send(lines.join('\n'));
 });
 
@@ -124,7 +164,8 @@ app.get('/llms.txt', (req, res) => {
 // 模拟 x402 的 HTTP 402 协议
 function requirePayment(endpointKey) {
     return (req, res, next) => {
-        const cfg = ENDPOINTS[endpointKey];
+        const cfg = ENDPOINTS[endpointKey] || OPTION_ENDPOINTS[endpointKey];
+        if (!cfg) return res.status(404).json({ error: 'Unknown endpoint' });
         const authHeader = req.headers['authorization'] || '';
 
         // 如果已经有有效的 x402 签名 header，放行
@@ -242,9 +283,26 @@ app.post('/api/x402/bazaar-trending', requirePayment('/api/x402/bazaar-trending'
     });
 });
 
+// ===== 期权付费 Endpoints（读本地 SQLite） =====
+for (const [ep, cfg] of Object.entries(OPTION_ENDPOINTS)) {
+    app.post(ep, requirePayment(ep), (req, res) => {
+        try {
+            if (!opt.db) return res.status(503).json({ error: 'option database not loaded' });
+            const data = cfg.handler(req.body || {});
+            res.json({ endpoint: ep, price_usdc: cfg.price_usdc, ...data, timestamp: Date.now() });
+        } catch (e) {
+            res.status(400).json({ error: e.message, usage: cfg.description });
+        }
+    });
+}
+
 // ===== 404 =====
 app.use((req, res) => {
-    res.status(404).json({ error: 'Not Found', available_endpoints: Object.keys(ENDPOINTS) });
+    res.status(404).json({
+        error: 'Not Found',
+        available_endpoints: [...Object.keys(ENDPOINTS), ...Object.keys(OPTION_ENDPOINTS)],
+        free_endpoints: ['/health', '/api/option/meta', '/.well-known/agent.json', '/llms.txt'],
+    });
 });
 
 // ===== 启动 =====
